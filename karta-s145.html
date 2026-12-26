@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Карта S-145 | WolfsWorld</title>
+<style>
+  :root{
+    --bg:#11151c; --panel:#1a2030; --panel2:#232b3e; --line:#2e3a52;
+    --text:#e8edf5; --muted:#8b96ad; --accent:#4da3ff; --accent2:#37c978;
+    --danger:#ff5c6c; --warn:#ffb454;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{background:var(--bg); color:var(--text); font-family:'Segoe UI',Arial,sans-serif; height:100vh; overflow:hidden;}
+  button{font-family:inherit; cursor:pointer; border:none; border-radius:8px;}
+  input,select,textarea{font-family:inherit; background:var(--panel2); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:9px 12px; font-size:14px; outline:none; width:100%;}
+  input:focus{border-color:var(--accent);}
+  .btn{background:var(--accent); color:#fff; padding:9px 18px; font-size:14px; font-weight:600;}
+  .btn:hover{filter:brightness(1.12);}
+  .btn.green{background:var(--accent2);}
+  .btn.red{background:var(--danger);}
+  .btn.gray{background:var(--panel2); color:var(--text); border:1px solid var(--line);}
+  .btn.sm{padding:5px 10px; font-size:12px;}
+
+  /* ---------- ЛОГИН ---------- */
+  #login{display:flex; align-items:center; justify-content:center; height:100vh;}
+  .login-box{background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:34px; width:340px;}
+  .login-box h1{font-size:22px; margin-bottom:4px;}
+  .login-box .sub{color:var(--muted); font-size:13px; margin-bottom:22px;}
+  .login-box label{display:block; font-size:12px; color:var(--muted); margin:12px 0 5px;}
+  .login-box .btn{width:100%; margin-top:20px;}
+  #loginErr{color:var(--danger); font-size:13px; margin-top:12px; min-height:18px;}
+
+  /* ---------- ШАПКА ---------- */
+  #app{display:none; height:100vh; flex-direction:column;}
+  header{display:flex; align-items:center; gap:14px; padding:10px 16px; background:var(--panel); border-bottom:1px solid var(--line);}
+  header .logo{font-weight:700; font-size:16px;}
+  header .logo span{color:var(--accent);}
+  #onlineBox{display:flex; gap:6px; flex-wrap:wrap; flex:1;}
+  .online-chip{background:var(--panel2); border:1px solid var(--line); border-radius:20px; padding:3px 10px; font-size:12px; color:var(--muted);}
+  .online-chip b{color:var(--accent2); font-size:10px;}
+  header .who{font-size:13px; color:var(--muted);}
+  header .who b{color:var(--text);}
+
+  /* ---------- ОСНОВНАЯ ОБЛАСТЬ ---------- */
+  #main{flex:1; display:flex; min-height:0;}
+  #mapWrap{flex:1; position:relative; background:radial-gradient(1200px 700px at 40% 40%, #16202e 0%, #0d1118 70%); overflow:hidden;}
+  #mapInner{position:absolute; inset:0;}
+  svg#routes{position:absolute; inset:0; width:100%; height:100%;}
+  .point{position:absolute; transform:translate(-50%,-50%); text-align:center; cursor:grab; user-select:none; z-index:5;}
+  .point .dot{width:18px; height:18px; border-radius:50%; margin:0 auto; border:2px solid #fff; box-shadow:0 0 8px rgba(0,0,0,.6);}
+  .point.sel .dot{outline:3px solid var(--warn);}
+  .point .pname{margin-top:4px; font-size:12px; font-weight:600; text-shadow:0 1px 3px #000; white-space:nowrap;}
+  .point .pplan{font-size:10px; background:var(--warn); color:#222; border-radius:8px; padding:1px 6px; margin-top:2px; display:inline-block;}
+  .point.admin .dot{border-color:var(--accent);}
+  .pt-city .dot{background:#4da3ff;} .pt-base .dot{background:#37c978;} .pt-enemy .dot{background:#ff5c6c;} .pt-res .dot{background:#ffb454;}
+
+  #side{width:300px; background:var(--panel); border-left:1px solid var(--line); padding:14px; overflow-y:auto; display:flex; flex-direction:column; gap:12px;}
+  #side h3{font-size:14px; margin-bottom:6px;}
+  #side .muted{color:var(--muted); font-size:12px;}
+  .plan-item{background:var(--panel2); border:1px solid var(--line); border-radius:10px; padding:8px 10px; margin-bottom:8px; font-size:13px;}
+  .plan-item .meta{color:var(--muted); font-size:11px; margin-top:4px; display:flex; gap:8px; align-items:center;}
+  .plan-item.done{opacity:.55; text-decoration:line-through;}
+  .plan-item .del{color:var(--danger); cursor:pointer; font-size:11px;}
+
+  /* ---------- МОДАЛКА АДМИНА ---------- */
+  .modal-bg{display:none; position:fixed; inset:0; background:rgba(0,0,0,.6); z-index:50; align-items:center; justify-content:center;}
+  .modal{background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:22px; width:480px; max-height:85vh; overflow-y:auto;}
+  .modal h2{font-size:17px; margin-bottom:14px;}
+  .urow{display:flex; align-items:center; gap:8px; background:var(--panel2); border:1px solid var(--line); border-radius:10px; padding:8px 10px; margin-bottom:8px; font-size:13px;}
+  .urow .nick{flex:1; font-weight:600;}
+  .urow .tag{font-size:11px; color:var(--muted);}
+  #toast{position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:var(--panel2); border:1px solid var(--line); color:var(--text); border-radius:10px; padding:10px 18px; font-size:13px; z-index:99; display:none;}
+  #connState{font-size:11px; color:var(--muted);}
+  #connState.ok{color:var(--accent2);}
+  #connState.bad{color:var(--danger);}
+</style>
+</head>
+<body>
+
+<!-- ВХОД -->
+<div id="login">
+  <div class="login-box">
+    <h1>Карта <span style="color:var(--accent)">S-145</span></h1>
+    <div class="sub">WolfsWorld · Z Route: Redemption</div>
+    <label>Никнейм</label>
+    <input id="inNick" placeholder="Ник" autocomplete="off">
+    <label>Пароль</label>
+    <input id="inPass" type="password" placeholder="Пароль">
+    <button class="btn" onclick="doLogin()">Войти</button>
+    <div id="loginErr"></div>
+  </div>
+</div>
+
+<!-- ПРИЛОЖЕНИЕ -->
+<div id="app">
+  <header>
+    <div class="logo">КАРТА <span>S-145</span></div>
+    <div id="onlineBox"></div>
+    <div id="connState">подключение…</div>
+    <button class="btn gray sm" id="btnAdmin" onclick="openAdmin()" style="display:none">Пользователи</button>
+    <button class="btn gray sm" onclick="changeMyPass()">Сменить пароль</button>
+    <div class="who">Вы: <b id="whoName"></b></div>
+    <button class="btn gray sm" onclick="doLogout()">Выход</button>
+  </header>
+  <div id="main">
+    <div id="mapWrap">
+      <div id="mapInner">
+        <svg id="routes"></svg>
+        <div id="pointsLayer"></div>
+      </div>
+    </div>
+    <div id="side">
+      <div>
+        <h3 id="selTitle">Точка не выбрана</h3>
+        <div class="muted" id="selHint">Кликните точку на карте, чтобы увидеть планы.</div>
+        <div id="selActions" style="display:none; margin-top:10px; display:flex; gap:6px; flex-wrap:wrap;">
+          <button class="btn sm green" onclick="startRoute()">Маршрут от неё</button>
+          <button class="btn sm red" onclick="deletePoint()">Удалить точку</button>
+        </div>
+      </div>
+      <div id="plansBox">
+        <h3>Планы точки</h3>
+        <div id="planList"></div>
+      </div>
+      <div>
+        <h3>Добавить план</h3>
+        <textarea id="planText" rows="3" placeholder="Текст плана…"></textarea>
+        <button class="btn green sm" style="margin-top:8px" onclick="addPlan()">Добавить план</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- АДМИН-ПАНЕЛЬ -->
+<div class="modal-bg" id="adminBg">
+  <div class="modal">
+    <h2>Управление пользователями</h2>
+    <div id="userList"></div>
+    <hr style="border-color:var(--line); margin:14px 0;">
+    <h2 style="font-size:14px">Добавить пользователя</h2>
+    <label style="font-size:12px;color:var(--muted)">Никнейм</label>
+    <input id="newNick">
+    <label style="font-size:12px;color:var(--muted)">Пароль</label>
+    <input id="newPass">
+    <label style="font-size:12px;color:var(--muted)">Роль</label>
+    <select id="newRole"><option>Участник</option><option>Администратор</option></select>
+    <div style="display:flex; gap:8px; margin-top:14px;">
+      <button class="btn green" onclick="addUser()">Добавить</button>
+      <button class="btn gray" onclick="closeAdmin()">Закрыть</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+/* ============================================================
+   НАСТРОЙКИ ПОДКЛЮЧЕНИЯ (вшиты)
+   ============================================================ */
+const SUPABASE_URL = "https://00875884d99e86db5edb7ef349b6ed3d.supa.tatnet.cloud";
+const SUPABASE_ANON_KEY = "sb_publishable_gAyuE8ie7WjEnPl9C3IBld1iTXCG";
+
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+let me = null;                 // {nickname, role}
+let map = {points:[], routes:[], plans:[]};
+let selectedId = null;
+let routeFrom = null;
+let dragging = null;
+let refreshing = false;
+
+/* ---------- утилиты ---------- */
+function toast(t){ const el=document.getElementById('toast'); el.textContent=t; el.style.display='block'; setTimeout(()=>el.style.display='none',2600); }
+function esc(s){ const d=document.createElement('div'); d.textContent=s??''; return d.innerHTML; }
+function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
+const PTS_COLORS = {city:'#4da3ff', base:'#37c978', enemy:'#ff5c6c', res:'#ffb454'};
+const PTS_NAMES  = {city:'Город', base:'База', enemy:'Враг', res:'Ресурс'};
+
+/* ---------- ВХОД ---------- */
+async function doLogin(){
+  const nick = document.getElementById('inNick').value.trim();
+  const pass = document.getElementById('inPass').value;
+  const err = document.getElementById('loginErr');
+  err.textContent='';
+  if(!nick || !pass){ err.textContent='Введите ник и пароль.'; return; }
+  const {data, error} = await sb.from('users').select('*').eq('nickname', nick).maybeSingle();
+  if(error){ err.textContent='Ошибка связи с базой: '+error.message; return; }
+  if(!data || data.password !== pass){ err.textContent='Неверный ник или пароль.'; return; }
+  if(data.status && data.status !== 'Активен'){ err.textContent='Учётная запись неактивна. Обратитесь к администратору.'; return; }
+  me = {nickname:data.nickname, role:data.role||'Участник'};
+  localStorage.setItem('karta145_me', JSON.stringify(me));
+  enterApp();
+}
+
+function doLogout(){ localStorage.removeItem('karta145_me'); location.reload(); }
+
+/* ---------- ЗАПУСК ПРИЛОЖЕНИЯ ---------- */
+async function enterApp(){
+  document.getElementById('login').style.display='none';
+  document.getElementById('app').style.display='flex';
+  document.getElementById('whoName').textContent = me.nickname + (me.role==='Администратор'?' (админ)':'');
+  document.getElementById('btnAdmin').style.display = me.role==='Администратор' ? '' : 'none';
+  await loadMap();
+  await heartbeat();
+  renderAll();
+  setInterval(()=>{ if(!refreshing && !dragging){ refreshLoop(); } }, 5000);
+  setInterval(heartbeat, 30000);
+}
+
+async function heartbeat(){
+  try{ await sb.from('presence').upsert({nickname:me.nickname, last_seen:new Date().toISOString()}); }catch(e){}
+  renderOnline();
+}
+
+async function renderOnline(){
+  const cutoff = new Date(Date.now()-120000).toISOString();
+  const {data} = await sb.from('presence').select('*').gte('last_seen', cutoff);
+  const box = document.getElementById('onlineBox');
+  box.innerHTML = (data||[]).map(p=>`<div class="online-chip"><b>●</b> ${esc(p.nickname)}</div>`).join('');
+}
+
+/* ---------- ДАННЫЕ КАРТЫ ---------- */
+async function loadMap(){
+  const {data, error} = await sb.from('kv').select('*').eq('key','map').maybeSingle();
+  setConn(!error);
+  if(data && data.value){
+    try{ map = JSON.parse(data.value); }catch(e){ map={points:[],routes:[],plans:[]}; }
+  }
+  if(!map.points) map.points=[]; if(!map.routes) map.routes=[]; if(!map.plans) map.plans=[];
+}
+function setConn(ok){
+  const el=document.getElementById('connState');
+  el.textContent = ok?'онлайн':'нет связи';
+  el.className = ok?'ok':'bad';
+}
+async function saveMap(){
+  try{
+    const {error} = await sb.from('kv').upsert({key:'map', value:JSON.stringify(map), updated_at:new Date().toISOString()});
+    setConn(!error); if(error) toast('Ошибка сохранения: '+error.message);
+  }catch(e){ setConn(false); }
+}
+async function refreshLoop(){
+  refreshing = true;
+  await loadMap();
+  renderAll();
+  refreshing = false;
+}
+
+/* ---------- ОТРИСОВКА ---------- */
+function renderAll(){ renderPoints(); renderRoutes(); renderSide(); }
+function renderPoints(){
+  const layer = document.getElementById('pointsLayer');
+  layer.innerHTML='';
+  map.points.forEach(p=>{
+    const d = document.createElement('div');
+    d.className = 'point pt-'+(p.type||'city') + (p.id===selectedId?' sel':'') + (me.role==='Администратор'?' admin':'');
+    d.style.left = p.x+'%'; d.style.top = p.y+'%';
+    const planCount = map.plans.filter(pl=>pl.pointId===p.id && !pl.done).length;
+    d.innerHTML = `<div class="dot" style="background:${PTS_COLORS[p.type]||'#4da3ff'}"></div>
+      <div class="pname">${esc(p.name)}</div>
+      ${planCount?`<div class="pplan">планов: ${planCount}</div>`:''}`;
+    d.addEventListener('mousedown', e=>startDrag(e,p));
+    d.addEventListener('touchstart', e=>startDrag(e,p), {passive:true});
+    d.addEventListener('click', ()=>selectPoint(p.id));
+    layer.appendChild(d);
+  });
+}
+function renderRoutes(){
+  const svg = document.getElementById('routes');
+  const wrap = document.getElementById('mapWrap');
+  const W = wrap.clientWidth||1000, H = wrap.clientHeight||600;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  let html='';
+  map.routes.forEach(r=>{
+    const a = map.points.find(p=>p.id===r.a), b = map.points.find(p=>p.id===r.b);
+    if(!a||!b) return;
+    html += `<line x1="${a.x/100*W}" y1="${a.y/100*H}" x2="${b.x/100*W}" y2="${b.y/100*H}"
+      stroke="#4da3ff" stroke-width="2.5" stroke-opacity="0.75" stroke-dasharray="8 6"
+      style="cursor:pointer" onclick="deleteRoute('${r.id}')" />`;
+  });
+  svg.innerHTML = html;
+}
+function renderSide(){
+  const p = map.points.find(x=>x.id===selectedId);
+  document.getElementById('selActions').style.display = p ? 'flex':'none';
+  document.getElementById('selTitle').textContent = p ? p.name : 'Точка не выбрана';
+  document.getElementById('selHint').textContent = p ? (PTS_NAMES[p.type]||p.type) : 'Кликните точку на карте, чтобы увидеть планы.';
+  const list = document.getElementById('planList');
+  if(!p){ list.innerHTML = '<div class="muted">Сначала выберите точку.</div>'; return; }
+  const pls = map.plans.filter(pl=>pl.pointId===p.id);
+  list.innerHTML = pls.length ? pls.map(pl=>`
+    <div class="plan-item ${pl.done?'done':''}">
+      <div>${esc(pl.text)}</div>
+      <div class="meta">
+        <span>${esc(pl.author||'')}</span>
+        <span style="cursor:pointer" onclick="togglePlan('${pl.id}')">${pl.done?'вернуть':'готово ✔'}</span>
+        ${(me.role==='Администратор'||pl.author===me.nickname)?`<span class="del" onclick="delPlan('${pl.id}')">удалить</span>`:''}
+      </div>
+    </div>`).join('') : '<div class="muted">Планов пока нет.</div>';
+}
+
+/* ---------- ВЗАИМОДЕЙСТВИЕ С КАРТОЙ ---------- */
+function selectPoint(id){ selectedId=id; routeFrom=null; renderAll(); }
+
+function startDrag(e, p){
+  if(me.role!=='Администратор'){ return; }
+  dragging = p;
+  const wrap = document.getElementById('mapWrap');
+  const rect = wrap.getBoundingClientRect();
+  const move = ev=>{
+    const t = ev.touches? ev.touches[0] : ev;
+    p.x = Math.min(99, Math.max(1, (t.clientX-rect.left)/rect.width*100));
+    p.y = Math.min(99, Math.max(1, (t.clientY-rect.top)/rect.height*100));
+    renderPoints(); renderRoutes();
+  };
+  const up = async ()=>{
+    document.removeEventListener('mousemove',move); document.removeEventListener('mouseup',up);
+    document.removeEventListener('touchmove',move); document.removeEventListener('touchend',up);
+    if(dragging){ await saveMap(); dragging=null; }
+  };
+  document.addEventListener('mousemove',move); document.addEventListener('mouseup',up);
+  document.addEventListener('touchmove',move); document.addEventListener('touchend',up);
+  e.preventDefault();
+}
+
+/* двойной клик по карте — добавить точку (только админ) */
+document.getElementById('mapWrap').addEventListener('dblclick', async e=>{
+  if(me.role!=='Администратор') return;
+  if(e.target.closest('.point')) return;
+  const name = prompt('Название точки:');
+  if(!name) return;
+  const type = prompt('Тип: city (город), base (база), enemy (враг), res (ресурс)', 'city') || 'city';
+  const rect = document.getElementById('mapWrap').getBoundingClientRect();
+  map.points.push({id:uid(), name:name, type:type.trim().toLowerCase().startsWith('e')?'enemy':type.trim().toLowerCase().startsWith('b')?'base':type.trim().toLowerCase().startsWith('r')?'res':'city',
+    x:(e.clientX-rect.left)/rect.width*100, y:(e.clientY-rect.top)/rect.height*100});
+  await saveMap(); renderAll();
+});
+
+async function deletePoint(){
+  const p = map.points.find(x=>x.id===selectedId);
+  if(!p) return;
+  if(!confirm('Удалить точку «'+p.name+'» вместе с её планами и маршрутами?')) return;
+  map.points = map.points.filter(x=>x.id!==selectedId);
+  map.routes = map.routes.filter(r=>r.a!==selectedId && r.b!==selectedId);
+  map.plans  = map.plans.filter(pl=>pl.pointId!==selectedId);
+  selectedId=null;
+  await saveMap(); renderAll();
+}
+
+async function startRoute(){
+  if(!selectedId) return;
+  routeFrom = selectedId;
+  toast('Теперь кликните вторую точку, чтобы соединить маршрутом.');
+  const layer = document.getElementById('pointsLayer');
+  layer.onclick = async ev=>{
+    const el = ev.target.closest('.point');
+    if(!el) return;
+    const idx = [...layer.children].indexOf(el);
+    const target = map.points[idx];
+    if(target && target.id!==routeFrom){
+      map.routes.push({id:uid(), a:routeFrom, b:target.id});
+      await saveMap(); renderRoutes();
+    }
+    routeFrom=null; layer.onclick=null; toast('Маршрут создан.');
+  };
+}
+async function deleteRoute(id){
+  if(me.role!=='Администратор'){ toast('Удалять маршруты может только администратор.'); return; }
+  map.routes = map.routes.filter(r=>r.id!==id);
+  await saveMap(); renderRoutes();
+}
+
+/* ---------- ПЛАНЫ ---------- */
+async function addPlan(){
+  const p = map.points.find(x=>x.id===selectedId);
+  if(!p){ toast('Сначала выберите точку.'); return; }
+  const text = document.getElementById('planText').value.trim();
+  if(!text) return;
+  map.plans.push({id:uid(), pointId:p.id, text:text, author:me.nickname, done:false});
+  document.getElementById('planText').value='';
+  await saveMap(); renderAll();
+}
+async function togglePlan(id){
+  const pl = map.plans.find(x=>x.id===id); if(!pl) return;
+  pl.done = !pl.done;
+  await saveMap(); renderAll();
+}
+async function delPlan(id){
+  map.plans = map.plans.filter(x=>x.id!==id);
+  await saveMap(); renderAll();
+}
+
+/* ---------- СМЕНА СВОЕГО ПАРОЛЯ ---------- */
+async function changeMyPass(){
+  const np = prompt('Новый пароль для «'+me.nickname+'»:');
+  if(!np) return;
+  const {error} = await sb.from('users').update({password:np}).eq('nickname', me.nickname);
+  if(error){ toast('Ошибка: '+error.message); } else { toast('Пароль изменён.'); }
+}
+
+/* ---------- АДМИН-ПАНЕЛЬ ---------- */
+async function openAdmin(){
+  if(me.role!=='Администратор') return;
+  document.getElementById('adminBg').style.display='flex';
+  await renderUsers();
+}
+function closeAdmin(){ document.getElementById('adminBg').style.display='none'; }
+async function renderUsers(){
+  const {data, error} = await sb.from('users').select('*').order('id');
+  const box = document.getElementById('userList');
+  if(error){ box.innerHTML='<div class="muted">Ошибка загрузки.</div>'; return; }
+  box.innerHTML = (data||[]).map(u=>`
+    <div class="urow">
+      <div class="nick">${esc(u.nickname)}</div>
+      <div class="tag">${esc(u.role||'')} · ${esc(u.status||'')}</div>
+      <button class="btn gray sm" onclick="resetPass('${esc(u.nickname)}')">Пароль</button>
+      <button class="btn sm ${u.status==='Активен'?'gray':'green'}" onclick="toggleStatus('${esc(u.nickname)}','${esc(u.status||'')}')">${u.status==='Активен'?'Откл.':'Вкл.'}</button>
+      <button class="btn red sm" onclick="delUser('${esc(u.nickname)}')">Удалить</button>
+    </div>`).join('');
+}
+async function addUser(){
+  const nick = document.getElementById('newNick').value.trim();
+  const pass = document.getElementById('newPass').value.trim();
+  const role = document.getElementById('newRole').value;
+  if(!nick || !pass){ toast('Введите ник и пароль.'); return; }
+  const {error} = await sb.from('users').insert({nickname:nick, alliance:'—', role:role, status:'Активен', password:pass});
+  if(error){ toast('Ошибка: '+error.message); return; }
+  document.getElementById('newNick').value=''; document.getElementById('newPass').value='';
+  toast('Пользователь добавлен.'); renderUsers();
+}
+async function resetPass(nick){
+  const np = prompt('Новый пароль для «'+nick+'»:');
+  if(!np) return;
+  const {error} = await sb.from('users').update({password:np}).eq('nickname', nick);
+  toast(error? 'Ошибка: '+error.message : 'Пароль сброшен.');
+}
+async function toggleStatus(nick, st){
+  const ns = st==='Активен' ? 'Отключён' : 'Активен';
+  const {error} = await sb.from('users').update({status:ns}).eq('nickname', nick);
+  if(error){ toast('Ошибка: '+error.message); return; }
+  renderUsers();
+}
+async function delUser(nick){
+  if(nick===me.nickname){ toast('Нельзя удалить самого себя.'); return; }
+  if(!confirm('Удалить пользователя «'+nick+'»?')) return;
+  const {error} = await sb.from('users').delete().eq('nickname', nick);
+  if(error){ toast('Ошибка: '+error.message); return; }
+  renderUsers();
+}
+
+/* ---------- АВТОВХОД ---------- */
+(function(){
+  const saved = localStorage.getItem('karta145_me');
+  if(saved){
+    try{
+      me = JSON.parse(saved);
+      sb.from('users').select('*').eq('nickname', me.nickname).maybeSingle().then(({data})=>{
+        if(data && data.password){ enterApp(); }
+      });
+      return;
+    }catch(e){}
+  }
+  // если не сохранён — остаёмся на экране входа
+  document.getElementById('inNick').focus();
+})();
+</script>
+</body>
+</html>
